@@ -39,6 +39,10 @@ class PrototypeController extends Controller
         if (!$request->session()->has('reservations')) {
             $request->session()->put('reservations', []);
         }
+
+        if (!$request->session()->has('time_phase')) {
+            $request->session()->put('time_phase', 'within_15');
+        }
     }
 
     /**
@@ -160,6 +164,79 @@ class PrototypeController extends Controller
         return redirect()
             ->route('rooms.index', ['date' => $date, 'slot' => $slot])
             ->with('success', "Réservation confirmée : {$room['name']} le {$date} ({$slot}).");
+    }
+
+    /**
+     * US03 : Afficher mes réservations et gérer la confirmation d'arrivée.
+     */
+    public function reservations(Request $request)
+    {
+        $this->initSession($request);
+
+        $timePhase = $request->session()->get('time_phase', 'within_15');
+        $reservations = $request->session()->get('reservations', []);
+
+        if ($timePhase === 'after_15') {
+            $updated = false;
+            foreach ($reservations as &$res) {
+                if ($res['status'] === 'Réservée') {
+                    $res['status'] = 'Expirée';
+                    $updated = true;
+                }
+            }
+            unset($res);
+            if ($updated) {
+                $request->session()->put('reservations', $reservations);
+            }
+        }
+
+        return view('prototype.reservations', [
+            'reservations' => array_reverse($reservations),
+            'timePhase' => $timePhase,
+        ]);
+    }
+
+    /**
+     * US03 : Confirmer l'arrivée (statut "Occupée").
+     */
+    public function confirmArrival(Request $request, string $id)
+    {
+        $this->initSession($request);
+
+        $timePhase = $request->session()->get('time_phase', 'within_15');
+        if ($timePhase !== 'within_15') {
+            return redirect()
+                ->route('reservations.index')
+                ->with('error', 'La confirmation d\'arrivée n\'est possible que dès le début du créneau et pendant 15 minutes.');
+        }
+
+        $reservations = $request->session()->get('reservations', []);
+        foreach ($reservations as &$res) {
+            if ($res['id'] === $id && $res['status'] === 'Réservée') {
+                $res['status'] = 'Occupée';
+                $request->session()->put('reservations', $reservations);
+
+                return redirect()
+                    ->route('reservations.index')
+                    ->with('success', "Arrivée confirmée pour {$res['room_name']}. Statut : Occupée.");
+            }
+        }
+        unset($res);
+
+        return redirect()->route('reservations.index')->with('error', 'Réservation introuvable ou déjà traitée.');
+    }
+
+    /**
+     * Bouton de démonstration : simuler le temps (avant, dans les 15 min, après 15 min).
+     */
+    public function setTimePhase(Request $request)
+    {
+        $phase = (string) $request->input('phase', 'within_15');
+        if (in_array($phase, ['before', 'within_15', 'after_15'], true)) {
+            $request->session()->put('time_phase', $phase);
+        }
+
+        return redirect()->route('reservations.index');
     }
 
     /**

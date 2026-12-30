@@ -23,6 +23,10 @@
                    class="px-3 py-1.5 rounded border {{ request()->routeIs('rooms.index') ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}">
                     Salles libres
                 </a>
+                <a href="{{ route('reservations.index') }}"
+                   class="px-3 py-1.5 rounded border {{ request()->routeIs('reservations.index') ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}">
+                    Mes réservations
+                </a>
                 <form action="{{ route('demo.reset') }}" method="POST" class="inline">
                     @csrf
                     <button type="submit" class="px-3 py-1.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-50">
