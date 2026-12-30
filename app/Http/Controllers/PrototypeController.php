@@ -160,6 +160,7 @@ class PrototypeController extends Controller
         ];
 
         $request->session()->put('reservations', $reservations);
+        AuthController::logAction($request, "Réservation de {$room['name']} le {$date} ({$slot})");
 
         return redirect()
             ->route('rooms.index', ['date' => $date, 'slot' => $slot])
@@ -215,6 +216,7 @@ class PrototypeController extends Controller
             if ($res['id'] === $id && $res['status'] === 'Réservée') {
                 $res['status'] = 'Occupée';
                 $request->session()->put('reservations', $reservations);
+                AuthController::logAction($request, "Confirmation d'arrivée pour {$res['room_name']} ({$res['date']} {$res['slot']})");
 
                 return redirect()
                     ->route('reservations.index')

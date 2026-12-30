@@ -3,59 +3,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RésaSalle — Prototype Basse Fidélité</title>
+    <title>RésaSalle — Réservation de salles</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-100 text-gray-900 min-h-screen flex flex-col font-sans">
-    <!-- En-tête basse fidélité -->
-    <header class="bg-white border-b-2 border-gray-300">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <a href="{{ route('rooms.index') }}" class="text-xl font-bold tracking-tight text-gray-900">
-                    [RésaSalle]
-                </a>
-                <span class="ml-2 text-xs uppercase tracking-wider bg-gray-200 text-gray-700 px-2 py-0.5 rounded">
-                    Prototype Sprint 1
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans antialiased">
+    <!-- Navbar style CoWork -->
+    <header class="bg-white border-b border-slate-100 sticky top-0 z-20">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <!-- Brand -->
+            <a href="{{ route('home.index') }}" class="flex items-center gap-2 text-xl font-extrabold tracking-tight text-slate-900">
+                <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-purple-600 text-white text-sm font-bold">
+                    R
                 </span>
-            </div>
-            <nav class="flex items-center gap-4 text-sm font-medium">
+                <span>RésaSalle</span>
+            </a>
+
+            <!-- Nav Links -->
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+                <a href="{{ route('home.index') }}"
+                   class="hover:text-purple-700 transition {{ request()->routeIs('home.index') ? 'text-purple-700 font-semibold' : '' }}">
+                    Accueil
+                </a>
                 <a href="{{ route('rooms.index') }}"
-                   class="px-3 py-1.5 rounded border {{ request()->routeIs('rooms.index') ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}">
+                   class="hover:text-purple-700 transition {{ request()->routeIs('rooms.index') ? 'text-purple-700 font-semibold' : '' }}">
                     Salles libres
                 </a>
                 <a href="{{ route('reservations.index') }}"
-                   class="px-3 py-1.5 rounded border {{ request()->routeIs('reservations.index') ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}">
+                   class="hover:text-purple-700 transition {{ request()->routeIs('reservations.index') ? 'text-purple-700 font-semibold' : '' }}">
                     Mes réservations
                 </a>
-                <form action="{{ route('demo.reset') }}" method="POST" class="inline">
-                    @csrf
-                    <button type="submit" class="px-3 py-1.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-50">
-                        Réinitialiser démo
-                    </button>
-                </form>
+                @if (session('auth_user') && session('auth_user')['role'] === 'responsable')
+                    <a href="{{ route('admin.users') }}"
+                       class="hover:text-purple-700 transition {{ request()->routeIs('admin.*') ? 'text-purple-700 font-semibold' : '' }}">
+                        Admin &amp; Journal
+                    </a>
+                @endif
             </nav>
+
+            <!-- Right Auth Pills -->
+            <div class="flex items-center gap-2.5 text-sm font-semibold">
+                @if (session('auth_user'))
+                    <span class="hidden sm:inline-block text-xs text-slate-500 mr-1">
+                        {{ session('auth_user')['name'] }}
+                    </span>
+                    <form action="{{ route('logout') }}" method="POST" class="inline">
+                        @csrf
+                        <button type="submit"
+                                class="px-4 py-2 rounded-full bg-purple-600 text-white hover:bg-purple-700 transition text-xs sm:text-sm">
+                            Déconnexion
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}"
+                       class="px-4 py-2 rounded-full border border-slate-200 text-slate-700 bg-white hover:border-purple-300 hover:text-purple-700 transition text-xs sm:text-sm">
+                        Connexion
+                    </a>
+                    <a href="{{ route('register') }}"
+                       class="px-4 py-2 rounded-full bg-purple-600 text-white hover:bg-purple-700 transition text-xs sm:text-sm">
+                        S'inscrire
+                    </a>
+                @endif
+            </div>
         </div>
     </header>
 
+    <!-- Flash messages -->
+    @if (session('success') || session('error'))
+        <div class="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5">
+            @if (session('success'))
+                <div class="p-4 bg-white border-l-4 border-purple-600 rounded-xl shadow-sm flex items-center gap-3">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-purple-100 text-purple-700 text-xs font-bold">✓</span>
+                    <p class="font-medium text-slate-800 text-sm">{{ session('success') }}</p>
+                </div>
+            @endif
+            @if (session('error'))
+                <div class="p-4 bg-white border-l-4 border-rose-500 rounded-xl shadow-sm flex items-center gap-3">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-100 text-rose-600 text-xs font-bold">!</span>
+                    <p class="font-medium text-rose-700 text-sm">{{ session('error') }}</p>
+                </div>
+            @endif
+        </div>
+    @endif
+
     <!-- Contenu principal -->
-    <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
-        @if (session('success'))
-            <div class="mb-4 p-4 bg-white border-2 border-gray-800 rounded">
-                <p class="font-semibold text-gray-900">{{ session('success') }}</p>
+    <main class="flex-1">
+        @if (request()->routeIs('home.index'))
+            @yield('content')
+        @else
+            <div class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8">
+                @yield('content')
             </div>
         @endif
-
-        @if (session('error'))
-            <div class="mb-4 p-4 bg-white border-2 border-red-600 rounded">
-                <p class="font-semibold text-red-700">{{ session('error') }}</p>
-            </div>
-        @endif
-
-        @yield('content')
     </main>
 
-    <footer class="bg-white border-t border-gray-300 py-3 text-center text-xs text-gray-500">
-        RésaSalle — Maquette basse fidélité (données fictives en session)
+    <!-- Footer sombre style CoWork -->
+    <footer class="bg-purple-950 text-white mt-12">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-8 border-b border-purple-900">
+            <div class="space-y-2">
+                <div class="text-xl font-extrabold tracking-tight">RésaSalle</div>
+                <p class="text-xs text-purple-200/80">
+                    Votre espace de travail à la bibliothèque universitaire.
+                </p>
+            </div>
+            <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-purple-300 mb-3">Explorer</div>
+                <ul class="space-y-2 text-sm text-purple-100/80">
+                    <li><a href="{{ route('rooms.index') }}" class="hover:text-white">Salles libres</a></li>
+                    <li><a href="{{ route('reservations.index') }}" class="hover:text-white">Mes réservations</a></li>
+                </ul>
+            </div>
+            <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-purple-300 mb-3">Compte</div>
+                <ul class="space-y-2 text-sm text-purple-100/80">
+                    <li><a href="{{ route('login') }}" class="hover:text-white">Connexion</a></li>
+                    <li><a href="{{ route('register') }}" class="hover:text-white">S'inscrire</a></li>
+                </ul>
+            </div>
+            <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-purple-300 mb-3">Prototype</div>
+                <p class="text-xs text-purple-200/70">
+                    Sprint 1 — Données fictives en session.
+                </p>
+            </div>
+        </div>
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between text-xs text-purple-300/70">
+            <span>© {{ date('Y') }} RésaSalle • Bibliothèque Universitaire</span>
+            <span>Prototype Scrum</span>
+        </div>
     </footer>
 </body>
 </html>
