@@ -77,8 +77,12 @@
                             <div class="font-bold text-gray-900">{{ $room['name'] }}</div>
                             <div class="text-sm text-gray-600">Capacité : {{ $room['capacity'] }} places</div>
                         </div>
-                        <div class="text-xs text-gray-500 pt-2 border-t border-gray-200">
-                            Libre sur {{ $selectedSlot }}
+                        <div class="pt-2 border-t border-gray-200 flex items-center justify-between gap-2">
+                            <span class="text-xs text-gray-500">Libre sur {{ $selectedSlot }}</span>
+                            <a href="{{ route('reserve.show', ['room_id' => $room['id'], 'date' => $selectedDate, 'slot' => $selectedSlot]) }}"
+                               class="text-xs font-semibold px-3 py-1.5 rounded bg-gray-900 text-white hover:bg-gray-800">
+                                Réserver
+                            </a>
                         </div>
                     </div>
                 @endforeach

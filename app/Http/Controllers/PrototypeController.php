@@ -87,6 +87,82 @@ class PrototypeController extends Controller
     }
 
     /**
+     * US02 : Afficher le récapitulatif avant validation de la réservation.
+     */
+    public function showReserve(Request $request)
+    {
+        $this->initSession($request);
+
+        $roomId = (int) $request->query('room_id');
+        $date = $request->query('date', date('Y-m-d'));
+        $slot = $request->query('slot', $this->slots[0]);
+
+        $rooms = $request->session()->get('rooms', []);
+        $room = collect($rooms)->firstWhere('id', $roomId);
+
+        if (!$room || !in_array($slot, $this->slots, true)) {
+            return redirect()->route('rooms.index')->with('error', 'Salle ou créneau invalide.');
+        }
+
+        return view('prototype.reserve', [
+            'room' => $room,
+            'date' => $date,
+            'slot' => $slot,
+        ]);
+    }
+
+    /**
+     * US02 : Enregistrer la réservation en session (anti-double réservation).
+     */
+    public function storeReservation(Request $request)
+    {
+        $this->initSession($request);
+
+        $roomId = (int) $request->input('room_id');
+        $date = (string) $request->input('date');
+        $slot = (string) $request->input('slot');
+
+        $rooms = $request->session()->get('rooms', []);
+        $room = collect($rooms)->firstWhere('id', $roomId);
+
+        if (!$room || !in_array($slot, $this->slots, true)) {
+            return redirect()->route('rooms.index')->with('error', 'Salle ou créneau invalide.');
+        }
+
+        $reservations = $request->session()->get('reservations', []);
+
+        // Vérification anti-double réservation
+        foreach ($reservations as $res) {
+            if (
+                $res['room_id'] === $roomId &&
+                $res['date'] === $date &&
+                $res['slot'] === $slot &&
+                in_array($res['status'], ['Réservée', 'Occupée'], true)
+            ) {
+                return redirect()
+                    ->route('rooms.index', ['date' => $date, 'slot' => $slot])
+                    ->with('error', 'Cette salle est déjà réservée sur ce créneau. Double réservation impossible.');
+            }
+        }
+
+        $reservations[] = [
+            'id' => uniqid('res_'),
+            'room_id' => $room['id'],
+            'room_name' => $room['name'],
+            'capacity' => $room['capacity'],
+            'date' => $date,
+            'slot' => $slot,
+            'status' => 'Réservée',
+        ];
+
+        $request->session()->put('reservations', $reservations);
+
+        return redirect()
+            ->route('rooms.index', ['date' => $date, 'slot' => $slot])
+            ->with('success', "Réservation confirmée : {$room['name']} le {$date} ({$slot}).");
+    }
+
+    /**
      * Bouton de démonstration : simuler le cas "aucune salle libre".
      */
     public function toggleNoRooms(Request $request)
