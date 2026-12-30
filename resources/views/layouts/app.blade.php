@@ -28,10 +28,12 @@
                    class="hover:text-purple-700 transition {{ request()->routeIs('rooms.index') ? 'text-purple-700 font-semibold' : '' }}">
                     Salles libres
                 </a>
-                <a href="{{ route('reservations.index') }}"
-                   class="hover:text-purple-700 transition {{ request()->routeIs('reservations.index') ? 'text-purple-700 font-semibold' : '' }}">
-                    Mes réservations
-                </a>
+                @if (auth()->check())
+                    <a href="{{ route('reservations.index') }}"
+                       class="hover:text-purple-700 transition {{ request()->routeIs('reservations.index') ? 'text-purple-700 font-semibold' : '' }}">
+                        Mes réservations
+                    </a>
+                @endif
                 @if (auth()->check() && auth()->user()->role === 'responsable')
                     <a href="{{ route('admin.users') }}"
                        class="hover:text-purple-700 transition {{ request()->routeIs('admin.*') ? 'text-purple-700 font-semibold' : '' }}">
