@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
@@ -13,116 +17,60 @@ class AuthController extends Controller
     ];
 
     /**
-     * Initialise les utilisateurs fictifs et le journal d'actions en session.
+     * Ajoute une entrée dans le journal des actions (base de données).
      */
-    public static function initAuthSession(Request $request): void
+    public static function logAction(Request $request, string $action, ?User $user = null): void
     {
-        if (!$request->session()->has('users')) {
-            $request->session()->put('users', [
-                [
-                    'id' => 1,
-                    'name' => 'Amina Benali',
-                    'email' => 'etudiant@univ.fr',
-                    'password' => 'password',
-                    'role' => 'etudiant',
-                ],
-                [
-                    'id' => 2,
-                    'name' => 'Karim Mansour',
-                    'email' => 'accueil@univ.fr',
-                    'password' => 'password',
-                    'role' => 'accueil',
-                ],
-                [
-                    'id' => 3,
-                    'name' => 'Nadia Trabelsi',
-                    'email' => 'responsable@univ.fr',
-                    'password' => 'password',
-                    'role' => 'responsable',
-                ],
-            ]);
-        }
+        $actor = $user ?? Auth::user();
 
-        if (!$request->session()->has('audit_logs')) {
-            $request->session()->put('audit_logs', [
-                [
-                    'author' => 'Système',
-                    'role' => 'Système',
-                    'action' => 'Initialisation des données fictives de test',
-                    'date' => date('Y-m-d'),
-                    'time' => date('H:i:s'),
-                ],
-            ]);
-        }
-    }
-
-    /**
-     * Ajoute une entrée dans le journal des actions (auteur, date, heure).
-     */
-    public static function logAction(Request $request, string $action, ?array $user = null): void
-    {
-        self::initAuthSession($request);
-        $actor = $user ?? $request->session()->get('auth_user');
-        $logs = $request->session()->get('audit_logs', []);
-
-        $logs[] = [
-            'author' => $actor ? $actor['name'] : 'Visiteur anonyme',
-            'role' => $actor ? (self::ROLES[$actor['role']] ?? $actor['role']) : 'Visiteur',
+        AuditLog::create([
+            'author' => $actor ? $actor->name : 'Visiteur anonyme',
+            'role' => $actor ? (self::ROLES[$actor->role] ?? $actor->role) : 'Visiteur',
             'action' => $action,
-            'date' => date('Y-m-d'),
-            'time' => date('H:i:s'),
-        ];
-
-        $request->session()->put('audit_logs', $logs);
+            'action_date' => date('Y-m-d'),
+            'action_time' => date('H:i:s'),
+        ]);
     }
 
     /**
      * Page d'accueil : présentation des services, accès connexion/inscription.
      */
-    public function home(Request $request)
+    public function home()
     {
-        self::initAuthSession($request);
-
         return view('prototype.home', [
-            'authUser' => $request->session()->get('auth_user'),
+            'authUser' => Auth::user(),
             'roles' => self::ROLES,
         ]);
     }
 
-    public function showLogin(Request $request)
+    public function showLogin()
     {
-        self::initAuthSession($request);
-
         return view('prototype.login', [
-            'demoUsers' => $request->session()->get('users', []),
+            'demoUsers' => User::orderBy('id')->get(),
             'roles' => self::ROLES,
         ]);
     }
 
     public function login(Request $request)
     {
-        self::initAuthSession($request);
+        $credentials = [
+            'email' => trim((string) $request->input('email')),
+            'password' => (string) $request->input('password'),
+        ];
 
-        $email = trim((string) $request->input('email'));
-        $password = (string) $request->input('password');
-        $users = $request->session()->get('users', []);
+        if (Auth::attempt($credentials)) {
+            $request->session()->regenerate();
+            $user = Auth::user();
+            self::logAction($request, "Connexion réussie ({$user->email})", $user);
 
-        foreach ($users as $user) {
-            if ($user['email'] === $email && $user['password'] === $password) {
-                $request->session()->put('auth_user', $user);
-                self::logAction($request, "Connexion réussie ({$user['email']})", $user);
-
-                return redirect()->route('home.index')->with('success', "Bienvenue, {$user['name']} !");
-            }
+            return redirect()->route('home.index')->with('success', "Bienvenue, {$user->name} !");
         }
 
         return redirect()->route('login')->with('error', 'Identifiants invalides.');
     }
 
-    public function showRegister(Request $request)
+    public function showRegister()
     {
-        self::initAuthSession($request);
-
         return view('prototype.register', [
             'roles' => self::ROLES,
         ]);
@@ -130,8 +78,6 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        self::initAuthSession($request);
-
         $name = trim((string) $request->input('name'));
         $email = trim((string) $request->input('email'));
         $password = (string) $request->input('password');
@@ -141,37 +87,35 @@ class AuthController extends Controller
             return redirect()->route('register')->with('error', 'Veuillez remplir tous les champs correctement.');
         }
 
-        $users = $request->session()->get('users', []);
-        foreach ($users as $u) {
-            if ($u['email'] === $email) {
-                return redirect()->route('register')->with('error', 'Cet email est déjà utilisé.');
-            }
+        if (User::where('email', $email)->exists()) {
+            return redirect()->route('register')->with('error', 'Cet email est déjà utilisé.');
         }
 
-        $newUser = [
-            'id' => count($users) + 1,
+        $user = User::create([
             'name' => $name,
             'email' => $email,
-            'password' => $password,
+            'password' => Hash::make($password),
             'role' => $role,
-        ];
+        ]);
 
-        $users[] = $newUser;
-        $request->session()->put('users', $users);
-        $request->session()->put('auth_user', $newUser);
+        Auth::login($user);
+        $request->session()->regenerate();
 
-        self::logAction($request, "Inscription et connexion ({$email}, rôle : " . self::ROLES[$role] . ')', $newUser);
+        self::logAction($request, "Inscription et connexion ({$email}, rôle : " . self::ROLES[$role] . ')', $user);
 
         return redirect()->route('home.index')->with('success', "Compte créé ! Bienvenue, {$name}.");
     }
 
     public function logout(Request $request)
     {
-        $user = $request->session()->get('auth_user');
+        $user = Auth::user();
         if ($user) {
-            self::logAction($request, "Déconnexion ({$user['email']})", $user);
+            self::logAction($request, "Déconnexion ({$user->email})", $user);
         }
-        $request->session()->forget('auth_user');
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return redirect()->route('home.index')->with('success', 'Vous êtes déconnecté.');
     }
@@ -179,17 +123,16 @@ class AuthController extends Controller
     /**
      * Gestion des utilisateurs (réservé au Responsable).
      */
-    public function usersIndex(Request $request)
+    public function usersIndex()
     {
-        self::initAuthSession($request);
-        $authUser = $request->session()->get('auth_user');
+        $authUser = Auth::user();
 
-        if (!$authUser || $authUser['role'] !== 'responsable') {
+        if (!$authUser || $authUser->role !== 'responsable') {
             return redirect()->route('home.index')->with('error', 'Accès refusé : réservé au Responsable.');
         }
 
         return view('prototype.admin.users', [
-            'users' => $request->session()->get('users', []),
+            'users' => User::orderBy('id')->get(),
             'roles' => self::ROLES,
             'authUser' => $authUser,
         ]);
@@ -197,10 +140,9 @@ class AuthController extends Controller
 
     public function updateUserRole(Request $request, int $id)
     {
-        self::initAuthSession($request);
-        $authUser = $request->session()->get('auth_user');
+        $authUser = Auth::user();
 
-        if (!$authUser || $authUser['role'] !== 'responsable') {
+        if (!$authUser || $authUser->role !== 'responsable') {
             return redirect()->route('home.index')->with('error', 'Accès refusé : réservé au Responsable.');
         }
 
@@ -209,43 +151,33 @@ class AuthController extends Controller
             return redirect()->route('admin.users')->with('error', 'Rôle invalide.');
         }
 
-        $users = $request->session()->get('users', []);
-        foreach ($users as &$u) {
-            if ($u['id'] === $id) {
-                $oldRole = self::ROLES[$u['role']] ?? $u['role'];
-                $u['role'] = $newRole;
-                $request->session()->put('users', $users);
-
-                if ($authUser['id'] === $id) {
-                    $request->session()->put('auth_user', $u);
-                }
-
-                self::logAction($request, "Modification du rôle de {$u['name']} ({$oldRole} → " . self::ROLES[$newRole] . ')');
-
-                return redirect()->route('admin.users')->with('success', "Rôle de {$u['name']} mis à jour.");
-            }
+        $user = User::find($id);
+        if (!$user) {
+            return redirect()->route('admin.users')->with('error', 'Utilisateur introuvable.');
         }
-        unset($u);
 
-        return redirect()->route('admin.users')->with('error', 'Utilisateur introuvable.');
+        $oldRole = self::ROLES[$user->role] ?? $user->role;
+        $user->role = $newRole;
+        $user->save();
+
+        self::logAction($request, "Modification du rôle de {$user->name} ({$oldRole} → " . self::ROLES[$newRole] . ')');
+
+        return redirect()->route('admin.users')->with('success', "Rôle de {$user->name} mis à jour.");
     }
 
     /**
      * Journal des actions (consultable uniquement par le Responsable).
      */
-    public function logsIndex(Request $request)
+    public function logsIndex()
     {
-        self::initAuthSession($request);
-        $authUser = $request->session()->get('auth_user');
+        $authUser = Auth::user();
 
-        if (!$authUser || $authUser['role'] !== 'responsable') {
+        if (!$authUser || $authUser->role !== 'responsable') {
             return redirect()->route('home.index')->with('error', 'Accès refusé : le journal des actions est réservé au Responsable.');
         }
 
-        $logs = array_reverse($request->session()->get('audit_logs', []));
-
         return view('prototype.admin.logs', [
-            'logs' => $logs,
+            'logs' => AuditLog::orderByDesc('id')->get(),
             'authUser' => $authUser,
         ]);
     }

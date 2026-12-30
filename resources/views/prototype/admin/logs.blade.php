@@ -30,8 +30,8 @@
                 <tbody class="divide-y divide-purple-100">
                     @foreach ($logs as $log)
                         <tr class="hover:bg-purple-50/40">
-                            <td class="px-5 py-3 text-slate-700 whitespace-nowrap">{{ $log['date'] }}</td>
-                            <td class="px-5 py-3 text-slate-700 whitespace-nowrap font-mono text-xs">{{ $log['time'] }}</td>
+                            <td class="px-5 py-3 text-slate-700 whitespace-nowrap">{{ $log->action_date }}</td>
+                            <td class="px-5 py-3 text-slate-700 whitespace-nowrap font-mono text-xs">{{ $log->action_time }}</td>
                             <td class="px-5 py-3 font-semibold text-slate-900">{{ $log['author'] }}</td>
                             <td class="px-5 py-3">
                                 <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-700">

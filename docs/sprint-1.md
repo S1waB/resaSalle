@@ -33,3 +33,11 @@
    - Cliquer sur **« Avant le créneau »** : le bouton de confirmation n'est pas actif (*« Confirmation disponible au début du créneau »*).
    - Cliquer sur **« Dans les 15 min (arrivée possible) »** : le bouton **Confirmer mon arrivée** apparaît. Cliquer dessus → le statut passe à **Occupée**.
    - Créer une nouvelle réservation, puis cliquer sur **« Après 15 min (expiration) »** → le statut passe automatiquement à **Expirée**.
+
+---
+
+## Scénario 4 : Gestion des comptes, rôles & journal (sans auth pour les salles libres)
+1. **Sans connexion** : accéder à `/rooms` (**Salles libres**) → les 12 salles libres s'affichent sans demander d'authentification.
+2. **Connexion / Inscription** : accéder à `/login` ou `/register`, tester les 3 rôles (`etudiant`, `accueil`, `responsable`).
+3. **Administration (Responsable uniquement)** : connecté en `responsable@univ.fr` (mot de passe : `password`), accéder à `/admin/users` pour modifier un rôle et à `/admin/logs` pour consulter le journal des actions (auteur, rôle, date, heure).
+

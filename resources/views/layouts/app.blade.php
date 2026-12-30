@@ -32,7 +32,7 @@
                    class="hover:text-purple-700 transition {{ request()->routeIs('reservations.index') ? 'text-purple-700 font-semibold' : '' }}">
                     Mes réservations
                 </a>
-                @if (session('auth_user') && session('auth_user')['role'] === 'responsable')
+                @if (auth()->check() && auth()->user()->role === 'responsable')
                     <a href="{{ route('admin.users') }}"
                        class="hover:text-purple-700 transition {{ request()->routeIs('admin.*') ? 'text-purple-700 font-semibold' : '' }}">
                         Admin &amp; Journal
@@ -42,9 +42,9 @@
 
             <!-- Right Auth Pills -->
             <div class="flex items-center gap-2.5 text-sm font-semibold">
-                @if (session('auth_user'))
+                @if (auth()->check())
                     <span class="hidden sm:inline-block text-xs text-slate-500 mr-1">
-                        {{ session('auth_user')['name'] }}
+                        {{ auth()->user()->name }}
                     </span>
                     <form action="{{ route('logout') }}" method="POST" class="inline">
                         @csrf
